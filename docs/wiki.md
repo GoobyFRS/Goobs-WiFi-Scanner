@@ -4,7 +4,7 @@
 
 Goobs WiFi Scanner is a lightweight Windows desktop application for inspecting nearby wireless networks. It is designed for IT technicians, MSP teams, and field installers who need a fast view of SSIDs, signal strength, BSSID information, and channel data.
 
-The app is intentionally simple: a Tkinter interface, a bounded Windows `netsh` scan, and a small set of utilities for parsing and exporting results.
+The app uses a PySide6/Qt interface, bounded Windows `netsh` scans, and focused utilities for parsing and exporting results.
 
 ## Goals
 
@@ -56,6 +56,18 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
+Run the app from source:
+
+```powershell
+python main.py
+```
+
+Run tests:
+
+```powershell
+python -m pytest --quiet
+```
+
 `build_app.py` is the canonical packaging entry point. It reads `APP_VERSION`
 from `app/main.py`, removes a leading `v` if present, and invokes PyInstaller
 with the following options:
@@ -72,6 +84,21 @@ command is:
 pyinstaller --onefile --noconsole --icon "assets\icon.ico" --name "Goobs-WiFi-Scanner-0.5.4" main.py
 ```
 
+After PyInstaller completes, `build_app.py` copies that artifact to
+`dist\Goobs-WiFi-Scanner.exe`. Use this stable path for the desktop shortcut:
+
+```powershell
+$repository = (Get-Location).Path
+$desktop = [Environment]::GetFolderPath("Desktop")
+$shortcutPath = Join-Path $desktop "Goobs-WiFi-Scanner.lnk"
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = Join-Path $repository "dist\Goobs-WiFi-Scanner.exe"
+$shortcut.WorkingDirectory = $repository
+$shortcut.IconLocation = Join-Path $repository "assets\icon.ico"
+$shortcut.Save()
+```
+
 The runtime version is defined in `app/main.py`; `pyproject.toml` must contain
 the same value. `tests/test_build_app.py` verifies that these two values stay
 aligned. The build script uses `main.py` at the project root as the PyInstaller
@@ -80,17 +107,16 @@ entry point, which delegates to the package application.
 ## Runtime Flow
 
 1. The root `main.py` imports and calls `app.main.main()`.
-2. `app/main.py` creates a 720x480 Tkinter window, builds the File and Help
+2. `app/main.py` creates a 720x480 PySide6 window, builds the File and Help
    menus, and creates the network table, metadata fields, footer, and speed-test
    controls.
-3. The first Wi-Fi scan and public-IP lookup start on daemon worker threads so
-   the Tk event loop remains responsive.
-4. Worker threads return results to Tk with `root.after(0, ...)`; widgets are
-   updated only on the Tk thread.
-5. Scan results are sorted by signal strength, rendered in the Treeview, and
+3. The first Wi-Fi scan and public-IP lookup start in the Qt global thread pool
+   so the Qt event loop remains responsive.
+4. Worker results return through Qt signals and update widgets on the UI thread.
+5. Scan results are sorted by signal strength, rendered in the network table, and
    followed by another scan six seconds later.
-6. The public IP is refreshed every 60 seconds and displayed beside the footer
-   timestamp. The timestamp itself refreshes once per second.
+6. The public IP is refreshed after application startup and NIC selection, and
+   is displayed beside the footer timestamp. The timestamp refreshes once per second.
 7. The window remains active until the user selects File > Exit or closes it.
 
 ## Scan Logic
@@ -108,7 +134,7 @@ The Wi-Fi scan path is:
 - `models/network.py` stores `ssid`, `mac_address`, `signal_strength`, and
   `channel`. Missing signal or channel values remain `No Data`.
 - `app/main.py` sorts records from strongest to weakest signal, inserts them
-  into the Treeview, and applies strong, good, fair, or weak color tags.
+  into the network table, and applies strong, good, fair, or weak row colors.
 
 If `netsh` returns a non-zero exit code, the scan is treated as failed, the
 table is cleared, and the GUI shows the error in the timestamp area.
@@ -148,15 +174,15 @@ python -m pytest -q
 ## Other Features
 
 - **CSV export:** File > Export CSV opens a save dialog and writes the current
-   Treeview rows with SSID, MAC Address, Signal Strength, and Channel columns.
+   network table rows with SSID, MAC Address, Signal Strength, and Channel columns.
 - **Internet speed test:** The lower-right Speed Test control runs a compatible
-   `speedtest-cli` executable in a daemon thread with a 35-second timeout. It
+   `speedtest-cli` executable in a Qt worker thread with a 35-second timeout. It
    supports JSON and text output, displays upload/download values in Mbps, and
    shows idle, running, success, or error status through the colored indicator.
 - **Public IP status:** The footer fetches the public IP from ipify in the
    background and reports `unavailable` when the request fails.
 - **Signal analysis:** Networks are displayed strongest first and receive
-   visual Treeview tags for strong (80%+), good (65-79%), fair (50-64%), and
+   visual network-table colors for strong (80%+), good (65-79%), fair (50-64%), and
    weak (0-49%) signal levels.
 - **Troubleshooting metadata:** Reference and Department fields provide
    placeholders for associating a scan with an incident or work area.

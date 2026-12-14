@@ -7,6 +7,29 @@ import re
 from models.network import NetworkRecord
 from utils.subprocess_utils import run_bounded_command
 
+ALL_WIFI_INTERFACES = "All Wi-Fi interfaces"
+
+def parse_wifi_interfaces(raw_output: str) -> list[str]:
+    """Parse interface names from Windows netsh output."""
+    interface_names: list[str] = []
+    for line in raw_output.splitlines():
+        match = re.match(r"\s*Name\s*:\s*(.+)", line)
+        if match:
+            interface_name = match.group(1).strip()
+            if interface_name and interface_name not in interface_names:
+                interface_names.append(interface_name)
+    return interface_names
+
+def get_wifi_interfaces() -> list[str]:
+    """Return wireless interfaces reported by Windows."""
+    result = run_bounded_command(
+        ["netsh", "wlan", "show", "interfaces"],
+        timeout_seconds=15,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "netsh returned a non-zero exit code.")
+    return parse_wifi_interfaces(result.stdout)
+
 def parse_wifi_output(raw_output: str) -> list[NetworkRecord]:
     """Parse raw Windows netsh output into structured network records.
     Args:
@@ -37,7 +60,7 @@ def parse_wifi_output(raw_output: str) -> list[NetworkRecord]:
 
     return networks
 
-def scan_wifi_networks() -> list[NetworkRecord]:
+def scan_wifi_networks(interface_name: str | None = None) -> list[NetworkRecord]:
     """Run the Windows Wi-Fi scan and return parsed network records.
     Returns:
         A list containing all discovered wireless networks.
@@ -45,6 +68,8 @@ def scan_wifi_networks() -> list[NetworkRecord]:
         RuntimeError: If the netsh command returns a non-zero exit code.
     """
     command = ["netsh", "wlan", "show", "networks", "mode=bssid"]
+    if interface_name and interface_name != ALL_WIFI_INTERFACES:
+        command.append(f'interface="{interface_name}"')
     result = run_bounded_command(command, timeout_seconds=15)
 
     if result.returncode != 0:

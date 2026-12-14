@@ -39,3 +39,18 @@ def test_normalize_version_rejects_invalid_input():
         build_app.normalize_version("")
     with pytest.raises(TypeError):
         build_app.normalize_version(None)
+
+
+def test_copy_stable_executable_creates_desktop_target(tmp_path):
+    """The build should retain a stable executable name for shortcuts."""
+    dist_directory = tmp_path / "dist"
+    dist_directory.mkdir()
+    versioned_path = dist_directory / "Goobs-WiFi-Scanner-0.5.4.exe"
+    versioned_path.write_bytes(b"test executable")
+
+    stable_path = build_app.copy_stable_executable(
+        dist_directory,
+        "Goobs-WiFi-Scanner-0.5.4.exe",
+    )
+
+    assert stable_path == dist_directory / "Goobs-WiFi-Scanner.exe"

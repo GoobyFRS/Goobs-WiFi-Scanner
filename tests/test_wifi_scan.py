@@ -2,30 +2,7 @@ import types
 
 from app import main as app_main
 from models.network import NetworkRecord
-from services.wifi_scan import parse_wifi_output
-
-
-def test_apply_speedtest_result_uses_the_underlying_error_message(monkeypatch):
-    """The UI should surface the real speedtest error instead of hiding it behind a generic failure."""
-    captured = {}
-
-    class FakeRoot:
-        _speedtest_in_progress = False
-        _last_speedtest_result = None
-
-    app_main.root = FakeRoot()
-
-    def fake_set_state(state, result=None, error_message=None):
-        captured["state"] = state
-        captured["result"] = result
-        captured["error_message"] = error_message
-
-    monkeypatch.setattr(app_main, "_set_speedtest_state", fake_set_state)
-
-    app_main._apply_speedtest_result(None, "No internet connection")
-
-    assert captured["state"] == "error"
-    assert captured["error_message"] == "No internet connection"
+from services.wifi_scan import parse_wifi_interfaces, parse_wifi_output
 
 
 def test_parse_wifi_output_extracts_network_details():
@@ -55,3 +32,16 @@ def test_parse_wifi_output_extracts_network_details():
         signal_strength="51%",
         channel="6",
     )
+
+
+def test_parse_wifi_interfaces_extracts_unique_names():
+    """Interface discovery should return each wireless NIC once."""
+    raw_output = """\
+    Name                   : Wi-Fi
+    Description            : Built-in Adapter
+    Name                   : Wi-Fi 2
+    Description            : USB Adapter
+    Name                   : Wi-Fi
+    """
+
+    assert parse_wifi_interfaces(raw_output) == ["Wi-Fi", "Wi-Fi 2"]

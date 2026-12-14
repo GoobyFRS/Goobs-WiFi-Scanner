@@ -11,7 +11,10 @@ Goobs WiFi Scanner helps IT Technicians perform simple analysis of retail wirele
 
 **Current Version:** 0.5.4
 
-**Relase Date:** 2026.08.15
+**Release Date:** 2026.08.15
+
+The desktop interface uses PySide6 (Qt) and runs the network, public-IP, and
+speed-test operations on bounded background workers.
 
 | **SSID** | **Broadcast MAC** | **Signal Strength** | **Channel** |
 | --- | --- | --- | --- |
@@ -19,13 +22,65 @@ Goobs WiFi Scanner helps IT Technicians perform simple analysis of retail wirele
 
 ## Quick Start
 
-```shell
+Run from a PowerShell window in the repository root:
+
+```powershell
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python main.py
 ```
+
+Run the test suite:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pytest --quiet
+```
+
+Build the Windows executable:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python build_app.py
+deactivate
+```
+
+The build creates both:
+
+- `dist\Goobs-WiFi-Scanner-0.5.4.exe` for versioned releases
+- `dist\Goobs-WiFi-Scanner.exe` as the stable local shortcut target
+
+## Repair the desktop shortcut
+
+Update an existing shortcut to the stable executable:
+
+```powershell
+$repository = (Get-Location).Path
+$desktop = [Environment]::GetFolderPath("Desktop")
+$shortcutPath = Join-Path $desktop "Goobs-WiFi-Scanner.lnk"
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = Join-Path $repository "dist\Goobs-WiFi-Scanner.exe"
+$shortcut.WorkingDirectory = $repository
+$shortcut.IconLocation = Join-Path $repository "assets\icon.ico"
+$shortcut.Save()
+```
+
+Run `python build_app.py` again after code updates, then relaunch from the
+desktop shortcut. The stable executable remains unchanged in name across
+versions.
+
+## Branch promotion
+
+Use **Actions → Promote Branch → Run workflow**:
+
+1. Promote a feature branch to `nightly`.
+2. Test `nightly`.
+3. Promote `nightly` to `stable` for the release build; stable promotions are limited to once every 30 days.
+
+Promotions are fast-forward-only, so the workflow stops instead of overwriting branch history when branches diverge. Emergency bypass is available for urgent stable releases.
 
 ### Screenshots
 

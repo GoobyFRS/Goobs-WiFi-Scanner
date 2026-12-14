@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -49,6 +50,33 @@ def normalize_version(version: str) -> str:
     return normalized.lstrip("vV")
 
 
+def copy_stable_executable(
+    dist_directory: Path,
+    versioned_name: str,
+) -> Path:
+    """Copy a versioned build to the stable desktop/shortcut executable name.
+
+    Args:
+        dist_directory: Directory containing the versioned executable.
+        versioned_name: Executable name with extension, including the version.
+
+    Returns:
+        Path to the stable executable copy.
+
+    Raises:
+        FileNotFoundError: If the versioned executable was not produced.
+    """
+    versioned_path = dist_directory / versioned_name
+    if not versioned_path.is_file():
+        raise FileNotFoundError(
+            f"Versioned executable not found: {versioned_path}"
+        )
+
+    stable_path = dist_directory / "Goobs-WiFi-Scanner.exe"
+    shutil.copy2(versioned_path, stable_path)
+    return stable_path
+
+
 def main() -> int:
     """Build the packaged Windows executable using the app APP_VERSION value."""
     version = normalize_version(extract_version_from_app_main())
@@ -66,7 +94,20 @@ def main() -> int:
 
     print(f"Building {executable_name} from app/main.py APP_VERSION={version}")
     result = subprocess.run(command, cwd=str(PROJECT_ROOT), check=False)
-    return result.returncode
+    if result.returncode != 0:
+        return result.returncode
+
+    try:
+        stable_path = copy_stable_executable(
+            PROJECT_ROOT / "dist",
+            f"{executable_name}.exe",
+        )
+    except FileNotFoundError as error:
+        print(error)
+        return 1
+
+    print(f"Stable shortcut target: {stable_path}")
+    return 0
 
 
 if __name__ == "__main__":

@@ -55,3 +55,36 @@ def test_speedtest_worker_updates_result(monkeypatch):
     assert "40.50" in window.speedtest_result_label.text()
     assert window.speedtest_button.isEnabled()
     window.close()
+
+
+def test_fetch_public_ip_reads_json(monkeypatch):
+    """ipify JSON response should populate the public IP string."""
+    class FakeResponse:
+        status = 200
+
+        def read(self):
+            return b'{"ip":"203.0.113.10"}'
+
+    class FakeConnection:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def request(self, *_args, **_kwargs):
+            return None
+
+        def getresponse(self):
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        app_main.http.client,
+        "HTTPSConnection",
+        FakeConnection,
+    )
+
+    assert app_main.fetch_public_ip() == "203.0.113.10"

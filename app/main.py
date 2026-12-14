@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import http.client
+import json
 import socket
 import sys
 import time
@@ -125,19 +126,39 @@ def build_public_ip_status(current_time: str, public_ip: str | None) -> str:
     return f"Last Updated: {current_time} | Public IP: {public_ip_value}"
 
 
-def fetch_public_ip(source_ip: str | None = None) -> str | None:
-    """Fetch the current public IP, optionally using a local source address."""
+def fetch_public_ip() -> str | None:
+    """Fetch the current public IP from ipify JSON API."""
     try:
         with http.client.HTTPSConnection(
             "api.ipify.org",
             timeout=10,
-            source_address=(source_ip, 0) if source_ip else None,
         ) as connection:
-            connection.request("GET", "/?format=text")
+            connection.request(
+                "GET",
+                "/?format=json",
+                headers={"Accept": "application/json"},
+            )
             response = connection.getresponse()
-            public_ip = response.read().decode("utf-8", errors="strict").strip()
-            return public_ip or None
-    except (http.client.HTTPException, OSError, TimeoutError, ValueError):
+            if response.status < 200 or response.status >= 300:
+                return None
+            payload = json.loads(
+                response.read().decode("utf-8", errors="strict")
+            )
+            public_ip = payload.get("ip")
+            if not isinstance(public_ip, str):
+                return None
+            public_ip = public_ip.strip()
+            if not public_ip:
+                return None
+            socket.inet_pton(socket.AF_INET, public_ip)
+            return public_ip
+    except (
+        http.client.HTTPException,
+        json.JSONDecodeError,
+        OSError,
+        TimeoutError,
+        ValueError,
+    ):
         return None
 
 
@@ -163,12 +184,6 @@ def get_interface_ipv4(interface_name: str | None) -> str | None:
                 continue
             return address
     return None
-
-
-def fetch_public_ip_for_interface(interface_name: str | None) -> str | None:
-    """Fetch public IP using the selected NIC's local IPv4 address."""
-    source_ip = get_interface_ipv4(interface_name)
-    return fetch_public_ip(source_ip)
 
 
 def signal_tag_for_percentage(signal_value) -> str | None:
@@ -516,10 +531,7 @@ class MainWindow(QMainWindow):
         if self.public_ip_task_running:
             return
         self.public_ip_task_running = True
-        worker = CallableWorker(
-            fetch_public_ip_for_interface,
-            self.selected_interface,
-        )
+        worker = CallableWorker(fetch_public_ip)
         worker.signals.finished.connect(self._apply_public_ip)
         worker.signals.error.connect(self._apply_public_ip_error)
         self.thread_pool.start(worker)

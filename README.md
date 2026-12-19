@@ -9,9 +9,12 @@ Goobs WiFi Scanner helps IT Technicians perform simple analysis of retail wirele
 - Optimizing wireless network placement and configuration.
 - Troubleshooting connectivity issues.
 
-**Current Version:** 0.5.4
+**Current Version:** see `version` in `pyproject.toml`
 
-**Relase Date:** 2026.08.15
+**Release Date:** 2026.08.15
+
+The desktop interface uses PySide6 (Qt) and runs the network, public-IP, and
+speed-test operations on bounded background workers.
 
 | **SSID** | **Broadcast MAC** | **Signal Strength** | **Channel** |
 | --- | --- | --- | --- |
@@ -19,71 +22,65 @@ Goobs WiFi Scanner helps IT Technicians perform simple analysis of retail wirele
 
 ## Quick Start
 
-```shell
+Run from a PowerShell window in the repository root:
+
+```powershell
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-## Build Process
-
-The packaged executable name is derived from the app's `VERSION` constant in `app/main.py`, so the build output stays aligned with the runtime UI version.
+Run the test suite:
 
 ```powershell
-python -m venv venv
-venv\Scripts\activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+.\venv\Scripts\Activate.ps1
+python -m pytest --quiet
+```
+
+Build the Windows executable:
+
+```powershell
+.\venv\Scripts\Activate.ps1
 python build_app.py
+deactivate
 ```
 
-The packaged app entry point remains `main.py`, which forwards to the package entry point in `app/main.py`.
+The build creates both:
 
-## Version Bump Flow
+- `dist\Goobs-WiFi-Scanner-<version>.exe` for versioned releases
+- `dist\Goobs-WiFi-Scanner.exe` as the stable local shortcut target
 
-The app version is defined in `app/main.py` as `VERSION` and is reused by the UI as `APP_VERSION`.
+## Repair the desktop shortcut
 
-```python
-VERSION = "0.5.4"
-APP_VERSION = VERSION
+Update an existing shortcut to the stable executable:
+
+```powershell
+$repository = (Get-Location).Path
+$desktop = [Environment]::GetFolderPath("Desktop")
+$shortcutPath = Join-Path $desktop "Goobs-WiFi-Scanner.lnk"
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = Join-Path $repository "dist\Goobs-WiFi-Scanner.exe"
+$shortcut.WorkingDirectory = $repository
+$shortcut.IconLocation = Join-Path $repository "assets\icon.ico"
+$shortcut.Save()
 ```
 
-If you need to bump the app version for the UI title, update the `VERSION` value in `app/main.py` and keep the package metadata in sync if needed.
+Run `python build_app.py` again after code updates, then relaunch from the
+desktop shortcut. The stable executable remains unchanged in name across
+versions.
 
-```text
-app/main.py              -> VERSION / APP_VERSION
-app/__init__.py          -> __version__
-```
+## Branch promotion
 
-This keeps the runtime version and built filename source aligned in a single place.
+Use **Actions → Promote Branch → Run workflow**:
 
-## Project Layout
+1. Promote a feature branch to `nightly`.
+2. Test `nightly`.
+3. Promote `nightly` to `stable` for the release build; stable promotions are limited to once every 30 days.
 
-```text
-Goobs-WiFi-Scanner/
-├─ app/
-│  ├─ __init__.py
-│  └─ main.py
-├─ models/
-│  ├─ __init__.py
-│  └─ network.py
-├─ services/
-│  ├─ __init__.py
-│  └─ wifi_scan.py
-├─ tests/
-│  ├─ test_wifi_scan.py
-│  └─ test_safe_subprocess.py
-├─ utils/
-│  ├─ __init__.py
-│  └─ subprocess_utils.py
-├─ main.py
-├─ safe_subprocess.py
-├─ README.md
-├─ requirements.txt
-└─ LICENSE
-```
+Promotions are fast-forward-only, so the workflow stops instead of overwriting branch history when branches diverge. Emergency bypass is available for urgent stable releases.
 
 ### Screenshots
 

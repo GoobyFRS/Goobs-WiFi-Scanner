@@ -6,22 +6,25 @@ from pathlib import Path
 import pytest
 
 import build_app
+from app.version import get_app_version, read_project_version
 
 
-def test_project_version_matches_app_version():
-    """The project metadata must stay aligned with the runtime APP_VERSION."""
-    app_version = build_app.extract_version_from_app_main()
+def test_app_version_comes_from_pyproject():
+    """The runtime version must be the pyproject.toml version."""
     pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
     project_version = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))["project"]["version"]
 
-    assert project_version == app_version
+    assert get_app_version() == project_version
+    assert build_app.extract_version_from_pyproject() == project_version
 
 
-def test_extract_app_version_uses_main_module_value():
-    """The build helper should read the app's runtime version constant."""
-    version = build_app.extract_version_from_app_main()
+def test_read_project_version_rejects_missing_version(tmp_path):
+    """A pyproject.toml without a version should fail fast."""
+    pyproject_path = tmp_path / "pyproject.toml"
+    pyproject_path.write_text("[project]\nname = 'demo'\n", encoding="utf-8")
 
-    assert version == "0.5.4"
+    with pytest.raises(ValueError):
+        read_project_version(pyproject_path)
 
 
 @pytest.mark.parametrize(
@@ -39,3 +42,18 @@ def test_normalize_version_rejects_invalid_input():
         build_app.normalize_version("")
     with pytest.raises(TypeError):
         build_app.normalize_version(None)
+
+
+def test_copy_stable_executable_creates_desktop_target(tmp_path):
+    """The build should retain a stable executable name for shortcuts."""
+    dist_directory = tmp_path / "dist"
+    dist_directory.mkdir()
+    versioned_path = dist_directory / "Goobs-WiFi-Scanner-0.5.4.exe"
+    versioned_path.write_bytes(b"test executable")
+
+    stable_path = build_app.copy_stable_executable(
+        dist_directory,
+        "Goobs-WiFi-Scanner-0.5.4.exe",
+    )
+
+    assert stable_path == dist_directory / "Goobs-WiFi-Scanner.exe"

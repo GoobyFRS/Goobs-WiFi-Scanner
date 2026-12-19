@@ -9,7 +9,7 @@ You are assisting with Goobs-WiFi-Scanner. Simple but effective Wireless Analyze
 ```shell
 venv\Scripts\activate
 pip install -r requirements.txt
-pyinstaller --onefile --noconsole --name Goobs-WiFi-Scanner main.py
+python build_app.py
 deactivate
 ```
 
@@ -32,6 +32,12 @@ Document public APIs.
 Write production-quality code.
 
 Use async only when it materially improves concurrency, responsiveness, or I/O scalability. Avoid unnecessary async complexity.
+
+## Versioning
+
+- `pyproject.toml` (`[project].version`) is the **only** place the version is written. Never hardcode it elsewhere (code, docs, tests).
+- Bump it on every code change (any change to runtime code, dependencies, or build/packaging behavior): patch for fixes, minor for features.
+- Docs-only and test-only changes do **not** require a bump.
 
 ## Language Preference
 

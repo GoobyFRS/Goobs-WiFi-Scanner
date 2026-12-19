@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,14 +121,39 @@ def _get_speedtest_commands() -> list[list[str]]:
             seen.add(key)
     return unique_commands
 
-def run_speedtest() -> SpeedtestResult:
+def run_speedtest(
+    status_callback: Callable[[str], None] | None = None,
+    source_ip: str | None = None,
+) -> SpeedtestResult:
     """Run a bounded internet speedtest and return download/upload numbers.
+    Args:
+        status_callback: Optional callback receiving the active test phase.
+        source_ip: Optional local IP address used for the test connection.
     Returns:
         The measured speeds in Mbps.
     Raises:
         RuntimeError: If no supported speedtest command is available or parsing
             fails.
     """
+    try:
+        import speedtest
+    except ImportError:
+        speedtest = None
+
+    if speedtest is not None:
+        report_status = status_callback or (lambda _phase: None)
+        speedtest_client = speedtest.Speedtest(source_address=source_ip)
+        report_status("latency")
+        speedtest_client.get_best_server()
+        report_status("download")
+        download_bits = speedtest_client.download()
+        report_status("upload")
+        upload_bits = speedtest_client.upload()
+        return SpeedtestResult(
+            download_mbps=download_bits / 1_000_000,
+            upload_mbps=upload_bits / 1_000_000,
+        )
+
     commands = _get_speedtest_commands()
 
     last_error: Exception | None = None

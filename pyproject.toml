@@ -1,28 +1,29 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "goobs-wifi-scanner"
-version = "0.5.4"
+version = "0.8.0"
 description = "A lightweight Wi-Fi scanner and analysis tool for Windows devices."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
   { name = "Goobs WiFi Scanner contributors" }
 ]
 license = { text = "MIT" }
-keywords = ["wifi", "wireless", "networking", "tkinter"]
+keywords = ["wifi", "wireless", "networking", "PySide6"]
 
 [tool.setuptools]
 packages = ["app", "models", "services", "utils"]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=9.1.1",
+  "pytest",
 ]
 
 [project.dependencies]
 dependencies = [
-  "speedtest-cli==2.1.3",
+  "speedtest-cli",
+  "PySide6-Essentials",
 ]

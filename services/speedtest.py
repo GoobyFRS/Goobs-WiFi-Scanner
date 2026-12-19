@@ -142,7 +142,7 @@ def run_speedtest(
 
     if speedtest is not None:
         report_status = status_callback or (lambda _phase: None)
-        speedtest_client = speedtest.Speedtest(source=source_ip)
+        speedtest_client = speedtest.Speedtest(source_address=source_ip)
         report_status("latency")
         speedtest_client.get_best_server()
         report_status("download")

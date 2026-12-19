@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import http.client
 import json
+import os
 import socket
 import sys
 import time
@@ -128,30 +129,25 @@ def build_public_ip_status(current_time: str, public_ip: str | None) -> str:
 
 def fetch_public_ip() -> str | None:
     """Fetch the current public IP from ipify JSON API."""
+    connection = http.client.HTTPSConnection("api.ipify.org", timeout=10)
     try:
-        with http.client.HTTPSConnection(
-            "api.ipify.org",
-            timeout=10,
-        ) as connection:
-            connection.request(
-                "GET",
-                "/?format=json",
-                headers={"Accept": "application/json"},
-            )
-            response = connection.getresponse()
-            if response.status < 200 or response.status >= 300:
-                return None
-            payload = json.loads(
-                response.read().decode("utf-8", errors="strict")
-            )
-            public_ip = payload.get("ip")
-            if not isinstance(public_ip, str):
-                return None
-            public_ip = public_ip.strip()
-            if not public_ip:
-                return None
-            socket.inet_pton(socket.AF_INET, public_ip)
-            return public_ip
+        connection.request(
+            "GET",
+            "/?format=json",
+            headers={"Accept": "application/json"},
+        )
+        response = connection.getresponse()
+        if response.status < 200 or response.status >= 300:
+            return None
+        payload = json.loads(response.read().decode("utf-8", errors="strict"))
+        public_ip = payload.get("ip")
+        if not isinstance(public_ip, str):
+            return None
+        public_ip = public_ip.strip()
+        if not public_ip:
+            return None
+        socket.inet_pton(socket.AF_INET, public_ip)
+        return public_ip
     except (
         http.client.HTTPException,
         json.JSONDecodeError,
@@ -160,6 +156,8 @@ def fetch_public_ip() -> str | None:
         ValueError,
     ):
         return None
+    finally:
+        connection.close()
 
 
 def get_interface_ipv4(interface_name: str | None) -> str | None:
@@ -168,7 +166,7 @@ def get_interface_ipv4(interface_name: str | None) -> str | None:
         return None
 
     result = run_bounded_command(
-        ["netsh", "interface", "ipv4", "show", "addresses", f'name="{interface_name}"'],
+        ["netsh", "interface", "ipv4", "show", "addresses", f"name={interface_name}"],
         timeout_seconds=15,
     )
     if result.returncode != 0:
@@ -689,8 +687,22 @@ class MainWindow(QMainWindow):
         webbrowser.open(ISSUES_LINK)
 
 
+def ensure_standard_streams() -> None:
+    """Replace missing stdout/stderr with a null sink.
+
+    Windowed (``--noconsole``) builds start with ``sys.stdout`` and
+    ``sys.stderr`` set to ``None``, which breaks libraries such as speedtest-cli
+    that call ``.fileno()`` on them.
+    """
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+
 def main() -> int:
     """Create and run the PySide6 application."""
+    ensure_standard_streams()
     application = QApplication(sys.argv)
     application.setApplicationName("Goobs WiFi Scanner")
     window = MainWindow()

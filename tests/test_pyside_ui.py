@@ -69,11 +69,8 @@ def test_fetch_public_ip_reads_json(monkeypatch):
         def __init__(self, *_args, **_kwargs):
             pass
 
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
+        def close(self):
+            return None
 
         def request(self, *_args, **_kwargs):
             return None

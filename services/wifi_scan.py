@@ -2,12 +2,90 @@
 
 from __future__ import annotations
 
+import ctypes
 import re
+import sys
+import time
+from ctypes import wintypes
 
 from models.network import NetworkRecord
 from utils.subprocess_utils import run_bounded_command
 
 ALL_WIFI_INTERFACES = "All Wi-Fi interfaces"
+
+RESCAN_SETTLE_SECONDS = 2.0
+MAX_WLAN_INTERFACES = 16
+WLAN_API_VERSION = 2
+
+
+class _Guid(ctypes.Structure):
+    _fields_ = [
+        ("data1", wintypes.DWORD),
+        ("data2", wintypes.WORD),
+        ("data3", wintypes.WORD),
+        ("data4", ctypes.c_ubyte * 8),
+    ]
+
+
+class _WlanInterfaceInfo(ctypes.Structure):
+    _fields_ = [
+        ("guid", _Guid),
+        ("description", ctypes.c_wchar * 256),
+        ("state", wintypes.DWORD),
+    ]
+
+
+class _WlanInterfaceInfoList(ctypes.Structure):
+    _fields_ = [
+        ("count", wintypes.DWORD),
+        ("index", wintypes.DWORD),
+        ("items", _WlanInterfaceInfo * MAX_WLAN_INTERFACES),
+    ]
+
+
+def request_wifi_rescan() -> bool:
+    """Ask Windows to refresh nearby networks before they are listed.
+
+    ``netsh wlan show networks`` only returns Windows' cached scan results, which
+    often contain just the connected network. This triggers a fresh scan on every
+    wireless interface through the WLAN API and briefly waits for it to settle.
+
+    Returns:
+        True if a scan was requested on at least one interface, else False.
+    """
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        wlanapi = ctypes.WinDLL("wlanapi")
+    except OSError:
+        return False
+
+    handle = wintypes.HANDLE()
+    negotiated_version = wintypes.DWORD()
+    if wlanapi.WlanOpenHandle(
+        WLAN_API_VERSION, None, ctypes.byref(negotiated_version), ctypes.byref(handle)
+    ):
+        return False
+
+    interface_list = ctypes.POINTER(_WlanInterfaceInfoList)()
+    requested = False
+    try:
+        if wlanapi.WlanEnumInterfaces(handle, None, ctypes.byref(interface_list)):
+            return False
+        interface_count = min(interface_list.contents.count, MAX_WLAN_INTERFACES)
+        for index in range(interface_count):
+            guid = interface_list.contents.items[index].guid
+            if wlanapi.WlanScan(handle, ctypes.byref(guid), None, None, None) == 0:
+                requested = True
+    finally:
+        if interface_list:
+            wlanapi.WlanFreeMemory(interface_list)
+        wlanapi.WlanCloseHandle(handle, None)
+
+    if requested:
+        time.sleep(RESCAN_SETTLE_SECONDS)
+    return requested
+
 
 def parse_wifi_interfaces(raw_output: str) -> list[str]:
     """Parse interface names from Windows netsh output."""
@@ -67,9 +145,10 @@ def scan_wifi_networks(interface_name: str | None = None) -> list[NetworkRecord]
     Raises:
         RuntimeError: If the netsh command returns a non-zero exit code.
     """
+    request_wifi_rescan()
     command = ["netsh", "wlan", "show", "networks", "mode=bssid"]
     if interface_name and interface_name != ALL_WIFI_INTERFACES:
-        command.append(f'interface="{interface_name}"')
+        command.append(f"interface={interface_name}")
     result = run_bounded_command(command, timeout_seconds=15)
 
     if result.returncode != 0:

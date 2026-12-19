@@ -11,5 +11,3 @@ __all__ = [
     "DEFAULT_TIMEOUT_SECONDS",
     "run_bounded_command",
 ]
-
-__version__ = "0.1.5"

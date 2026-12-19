@@ -9,7 +9,7 @@ Goobs WiFi Scanner helps IT Technicians perform simple analysis of retail wirele
 - Optimizing wireless network placement and configuration.
 - Troubleshooting connectivity issues.
 
-**Current Version:** 0.5.4
+**Current Version:** see `version` in `pyproject.toml`
 
 **Release Date:** 2026.08.15
 
@@ -49,7 +49,7 @@ deactivate
 
 The build creates both:
 
-- `dist\Goobs-WiFi-Scanner-0.5.4.exe` for versioned releases
+- `dist\Goobs-WiFi-Scanner-<version>.exe` for versioned releases
 - `dist\Goobs-WiFi-Scanner.exe` as the stable local shortcut target
 
 ## Repair the desktop shortcut

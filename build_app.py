@@ -1,33 +1,32 @@
-"""Build the packaged app using the runtime APP_VERSION from app/main.py."""
+"""Build the packaged app using the version from pyproject.toml."""
 
 from __future__ import annotations
 
-import re
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
+from app.version import read_project_version
+
 PROJECT_ROOT = Path(__file__).resolve().parent
-APP_MAIN_PATH = PROJECT_ROOT / "app" / "main.py"
+PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
 
 
-def extract_version_from_app_main(path: Path = APP_MAIN_PATH) -> str:
-    """Read the APP_VERSION constant from the app entry point.
+def extract_version_from_pyproject(path: Path = PYPROJECT_PATH) -> str:
+    """Read the project version from pyproject.toml, the single source of truth.
+
     Args:
-        path: Path to the Python file containing the APP_VERSION constant.
-    Returns:
-        The raw version string from the app entry point.
-    Raises:
-        ValueError: If the APP_VERSION constant is not found.
-    """
-    if not path.exists():
-        raise FileNotFoundError(f"App file not found: {path}")
+        path: Path to the pyproject.toml file.
 
-    content = path.read_text(encoding="utf-8")
-    match = re.search(r"^APP_VERSION\s*=\s*[\"\']([^\"\']+)[\"\']", content, re.MULTILINE)
-    if match is None:
-        raise ValueError(f"Could not find APP_VERSION in {path}")
-    return match.group(1).strip()
+    Returns:
+        The raw version string from the ``[project]`` table.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+        ValueError: If the file has no usable ``[project].version`` value.
+    """
+    return read_project_version(path)
 
 
 def normalize_version(version: str) -> str:
@@ -78,8 +77,8 @@ def copy_stable_executable(
 
 
 def main() -> int:
-    """Build the packaged Windows executable using the app APP_VERSION value."""
-    version = normalize_version(extract_version_from_app_main())
+    """Build the packaged Windows executable using the pyproject.toml version."""
+    version = normalize_version(extract_version_from_pyproject())
     executable_name = f"Goobs-WiFi-Scanner-{version}"
     command = [
         "pyinstaller",
@@ -87,12 +86,14 @@ def main() -> int:
         "--noconsole",
         "--icon",
         "assets\\icon.ico",
+        "--add-data",
+        f"pyproject.toml{os.pathsep}.",
         "--name",
         executable_name,
         "main.py",
     ]
 
-    print(f"Building {executable_name} from app/main.py APP_VERSION={version}")
+    print(f"Building {executable_name} from pyproject.toml version={version}")
     result = subprocess.run(command, cwd=str(PROJECT_ROOT), check=False)
     if result.returncode != 0:
         return result.returncode

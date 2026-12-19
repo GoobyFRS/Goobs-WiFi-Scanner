@@ -68,8 +68,8 @@ Run tests:
 python -m pytest --quiet
 ```
 
-`build_app.py` is the canonical packaging entry point. It reads `APP_VERSION`
-from `app/main.py`, removes a leading `v` if present, and invokes PyInstaller
+`build_app.py` is the canonical packaging entry point. It reads the version
+from `pyproject.toml`, removes a leading `v` if present, and invokes PyInstaller
 with the following options:
 
 ```powershell
@@ -77,11 +77,11 @@ python build_app.py
 ```
 
 The build creates a single-windowed executable with the application icon and a
-versioned name such as `Goobs-WiFi-Scanner-0.5.4`. The equivalent PyInstaller
+versioned name such as `Goobs-WiFi-Scanner-<version>`. The equivalent PyInstaller
 command is:
 
 ```powershell
-pyinstaller --onefile --noconsole --icon "assets\icon.ico" --name "Goobs-WiFi-Scanner-0.5.4" main.py
+pyinstaller --onefile --noconsole --icon "assets\icon.ico" --add-data "pyproject.toml;." --name "Goobs-WiFi-Scanner-<version>" main.py
 ```
 
 After PyInstaller completes, `build_app.py` copies that artifact to
@@ -99,9 +99,10 @@ $shortcut.IconLocation = Join-Path $repository "assets\icon.ico"
 $shortcut.Save()
 ```
 
-The runtime version is defined in `app/main.py`; `pyproject.toml` must contain
-the same value. `tests/test_build_app.py` verifies that these two values stay
-aligned. The build script uses `main.py` at the project root as the PyInstaller
+The version is defined only in `[project].version` of `pyproject.toml`. The
+app reads it at runtime (the build bundles the file), and CI uses it for the
+release tag. Bump it with every code change; docs and test-only changes do not
+need a bump. The build script uses `main.py` at the project root as the PyInstaller
 entry point, which delegates to the package application.
 
 ## Runtime Flow

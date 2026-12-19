@@ -1,5 +1,4 @@
-"""Application package for the Goobs WiFi Scanner."""
+"""Application package for the Goobs WiFi Scanner.
 
-__all__ = ["__version__"]
-
-__version__ = "0.5.4"
+The version lives in ``pyproject.toml``; use ``app.version.get_app_version``.
+"""

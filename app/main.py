@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.version import get_app_version
 from models.network import NetworkRecord
 from services.speedtest import SpeedtestResult, run_speedtest
 from services.wifi_scan import (
@@ -48,7 +49,7 @@ from services.wifi_scan import (
 )
 from utils.subprocess_utils import run_bounded_command
 
-APP_VERSION = "0.5.4"
+APP_VERSION = get_app_version()
 REPO_LINK = "https://github.com/GoobyFRS/Goobs-WiFi-Scanner"
 WIKI_LINK = "https://github.com/GoobyFRS/Goobs-WiFi-Scanner/wiki"
 ISSUES_LINK = "https://github.com/GoobyFRS/Goobs-WiFi-Scanner/issues"

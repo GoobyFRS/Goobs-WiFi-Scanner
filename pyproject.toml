@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "goobs-wifi-scanner"
-version = "0.5.6"
+version = "0.5.7"
 description = "A lightweight Wi-Fi scanner and analysis tool for Windows devices."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
   { name = "Goobs WiFi Scanner contributors" }
 ]

@@ -57,3 +57,37 @@ def test_copy_stable_executable_creates_desktop_target(tmp_path):
     )
 
     assert stable_path == dist_directory / "Goobs-WiFi-Scanner.exe"
+
+
+def test_find_missing_modules_reports_only_missing_names():
+    """Only modules that are not installed should be reported."""
+    module_names = ("json", "module_that_does_not_exist")
+
+    assert build_app.find_missing_modules(module_names) == [
+        "module_that_does_not_exist"
+    ]
+
+
+def test_build_stops_when_required_module_is_missing(monkeypatch):
+    """The build must fail before PyInstaller runs without a runtime module."""
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("PyInstaller should not run")
+
+    monkeypatch.setattr(build_app, "find_missing_modules", lambda: ["PySide6"])
+    monkeypatch.setattr(build_app.subprocess, "run", fail_if_called)
+
+    assert build_app.main() == 1
+
+
+def test_runtime_dependencies_are_in_requirements():
+    """CI installs requirements.txt, so it must cover runtime dependencies."""
+    project_root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads(
+        (project_root / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]
+    requirement_lines = (project_root / "requirements.txt").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    installed_names = {line.split("==")[0].lower() for line in requirement_lines}
+
+    assert {name.lower() for name in project["dependencies"]} <= installed_names

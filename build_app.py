@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ from app.version import read_project_version
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
+REQUIRED_MODULES = ("PySide6", "speedtest")
 
 
 def extract_version_from_pyproject(path: Path = PYPROJECT_PATH) -> str:
@@ -49,6 +51,27 @@ def normalize_version(version: str) -> str:
     return normalized.lstrip("vV")
 
 
+def find_missing_modules(
+    module_names: tuple[str, ...] = REQUIRED_MODULES,
+) -> list[str]:
+    """Find runtime modules that are not installed.
+
+    PyInstaller only warns about missing imports, so a build without them
+    succeeds but produces an executable that cannot start.
+
+    Args:
+        module_names: Top-level module names the packaged app needs.
+
+    Returns:
+        The names that cannot be imported, in the given order.
+    """
+    return [
+        module_name
+        for module_name in module_names
+        if importlib.util.find_spec(module_name) is None
+    ]
+
+
 def copy_stable_executable(
     dist_directory: Path,
     versioned_name: str,
@@ -78,6 +101,11 @@ def copy_stable_executable(
 
 def main() -> int:
     """Build the packaged Windows executable using the pyproject.toml version."""
+    missing_modules = find_missing_modules()
+    if missing_modules:
+        print(f"Missing required modules: {', '.join(missing_modules)}")
+        return 1
+
     version = normalize_version(extract_version_from_pyproject())
     executable_name = f"Goobs-WiFi-Scanner-{version}"
     command = [
